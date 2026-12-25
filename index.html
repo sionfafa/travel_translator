@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>여행 번역기 · 한국어 ↔ English / 日本語</title>
+  <meta name="description" content="여행용 실시간 번역기 — 한국어 ↔ 영어, 한국어 ↔ 일본어 음성·텍스트 번역, 여행 필수 회화, 내 정보 카드, 오프라인 PWA">
+  <meta name="theme-color" id="metaTheme" content="#eef3ff">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="여행 번역기">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <script>
+    /* 다크 테마를 골라 둔 경우 첫 화면 깜빡임을 막습니다. (기본은 밝은 라이트 테마) */
+    try {
+      var early = JSON.parse(localStorage.getItem('tt_settings_v1') || 'null');
+      if (early && early.theme === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+  <!-- 오프라인 상단 알림 -->
+  <div id="offlineBar" class="offline-bar" role="status" hidden>
+    <span>📴 오프라인 상태예요 — 회화 카드와 내 정보 카드는 그대로 쓸 수 있어요.</span>
+    <span class="offline-bar-actions">
+      <button type="button" id="offlineBarPhrases" class="offline-bar-btn">회화</button>
+      <button type="button" id="offlineBarInfo" class="offline-bar-btn">내 정보</button>
+    </span>
+  </div>
+
+  <div class="app" id="app">
+
+    <!-- 상단 앱 바 -->
+    <header class="appbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg>
+        </span>
+        <div class="brand-text">
+          <h1>여행 번역기</h1>
+          <p>Travel Translator</p>
+        </div>
+      </div>
+      <div class="appbar-actions">
+        <button type="button" id="btnConv" class="icon-btn conv-btn" aria-label="대화 모드 열기" title="대화 모드 (상하 분할 · 180° 회전)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+          <span>대화</span>
+        </button>
+        <button type="button" id="btnTheme" class="icon-btn" aria-label="테마 바꾸기 (라이트/다크)" title="테마 바꾸기">
+          <span id="themeIcon" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="btnSettings" class="icon-btn" aria-label="설정" title="설정">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 화면 탭 -->
+    <nav class="tabs" role="tablist" aria-label="화면 전환">
+      <button type="button" class="tab active" data-view="translate" role="tab" aria-selected="true">번역</button>
+      <button type="button" class="tab" data-view="phrases" role="tab" aria-selected="false">회화</button>
+      <button type="button" class="tab" data-view="info" role="tab" aria-selected="false">내 정보</button>
+      <button type="button" class="tab" data-view="history" role="tab" aria-selected="false">기록</button>
+    </nav>
+
+    <main class="main" id="main">
+
+      <!-- ================= 번역 ================= -->
+      <section class="view active" id="view-translate" role="tabpanel" aria-label="번역">
+        <div class="pair-tabs segmented" id="pairTabs" role="group" aria-label="상대 언어 선택">
+          <button type="button" data-pair="en" class="active">한국어 ↔ English</button>
+          <button type="button" data-pair="ja">한국어 ↔ 日本語</button>
+        </div>
+
+        <div class="direction-row">
+          <div class="lang-chip" id="chipSrc">
+            <span class="lang-badge" id="chipSrcBadge">KO</span>
+            <span class="lang-chip-text"><small>원문</small><strong id="chipSrcName">한국어</strong></span>
+          </div>
+          <button type="button" id="btnSwap" class="swap-btn" aria-label="말하는 방향 바꾸기" title="방향 바꾸기">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/></svg>
+          </button>
+          <div class="lang-chip" id="chipTgt">
+            <span class="lang-badge" id="chipTgtBadge">EN</span>
+            <span class="lang-chip-text"><small>번역</small><strong id="chipTgtName">English</strong></span>
+          </div>
+        </div>
+
+        <div class="status-row">
+          <div class="status" id="statusPill" data-kind="idle" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="statusText">마이크를 누르고 말해 보세요</span>
+          </div>
+          <button type="button" id="btnContinuous" class="toggle-chip" aria-pressed="false" title="계속 들으면서 문장마다 번역 (Android Chrome에서는 끄고 쓰는 것이 더 안정적이에요)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            <span>연속 듣기</span>
+          </button>
+        </div>
+
+        <div id="offlineNotice" class="notice warn" hidden>
+          <strong>📴 오프라인 상태예요</strong>
+          <span>실시간 번역은 인터넷이 필요하지만, 회화 카드와 내 정보 카드는 지금도 바로 쓸 수 있어요.</span>
+          <span class="notice-actions">
+            <button type="button" id="offlineToPhrases" class="mini-btn">회화 보기</button>
+            <button type="button" id="offlineToInfo" class="mini-btn">내 정보</button>
+          </span>
+        </div>
+
+        <article class="card source-card side-ko" id="sourceCard">
+          <header class="card-head">
+            <span class="card-label" id="sourceLabel">원문 · 한국어</span>
+            <button type="button" id="btnClearSource" class="mini-btn" hidden>지우기</button>
+          </header>
+          <p class="source-text" id="sourceText"><span class="placeholder">마이크를 누르고 말하거나 아래에 입력하세요</span></p>
+        </article>
+
+        <article class="card result-card side-target" id="resultCard">
+          <header class="card-head">
+            <span class="card-label" id="resultLabel">번역 · English</span>
+            <span class="engine-badge" id="engineBadge" hidden></span>
+          </header>
+          <p class="result-text" id="resultText"><span class="placeholder">번역 결과가 여기에 크게 표시돼요</span></p>
+          <p class="result-note" id="resultNote" hidden></p>
+          <div class="result-actions">
+            <button type="button" id="btnSpeakResult" class="action-btn" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+              <span>읽어주기</span>
+            </button>
+            <button type="button" id="btnCopyResult" class="action-btn" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              <span>복사</span>
+            </button>
+            <button type="button" id="btnExpandResult" class="action-btn primary-soft" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+              <span>크게 보기</span>
+            </button>
+          </div>
+        </article>
+
+        <form class="input-row" id="inputForm" autocomplete="off">
+          <input id="textInput" type="text" enterkeyhint="send" placeholder="한국어로 입력…" aria-label="직접 입력" maxlength="600">
+          <button type="submit" class="send-btn" aria-label="번역하기">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="M13 6l6 6-6 6"/></svg>
+            <span>번역</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- ================= 회화 ================= -->
+      <section class="view" id="view-phrases" role="tabpanel" aria-label="여행 필수 회화">
+        <div class="view-head">
+          <div>
+            <h2>여행 필수 회화</h2>
+            <p class="sub" id="phraseCount">48개 표현 · 오프라인에서도 바로 쓸 수 있어요</p>
+          </div>
+          <label class="switch" for="switchPron">
+            <input type="checkbox" id="switchPron" checked>
+            <span class="slider" aria-hidden="true"></span>
+            <span class="switch-label">발음 표기</span>
+          </label>
+        </div>
+        <div class="pills" id="catPills" role="group" aria-label="회화 카테고리"></div>
+        <div class="phrase-list" id="phraseList"></div>
+      </section>
+
+      <!-- ================= 내 정보 ================= -->
+      <section class="view" id="view-info" role="tabpanel" aria-label="내 정보 카드">
+        <div class="view-head">
+          <div>
+            <h2>내 정보 카드</h2>
+            <p class="sub">인터넷 없이도 바로 보여줄 수 있어요 · 이 기기에만 저장</p>
+          </div>
+        </div>
+        <div class="card info-form" id="infoForm"></div>
+        <p class="save-hint" id="infoSaveHint" aria-live="polite"></p>
+
+        <h3 class="section-title">미리 보기</h3>
+        <div class="card info-preview" id="infoPreview"></div>
+        <div class="info-actions">
+          <button type="button" id="btnShowInfoCard" class="primary-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+            <span>전체화면으로 보여주기</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= 기록 ================= -->
+      <section class="view" id="view-history" role="tabpanel" aria-label="최근 번역 기록">
+        <div class="view-head">
+          <div>
+            <h2>최근 번역 기록</h2>
+            <p class="sub">최근 30개까지 이 기기에 저장돼요</p>
+          </div>
+          <button type="button" id="btnClearHistory" class="ghost-btn danger">전체 지우기</button>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </section>
+
+    </main>
+
+    <!-- 하단 엄지 영역 독 -->
+    <footer class="dock" id="dock" aria-label="음성 입력">
+      <button type="button" id="btnSwapDock" class="dock-side" aria-label="말하는 방향 바꾸기">
+        <span class="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/></svg>
+        </span>
+        <span>방향 전환</span>
+      </button>
+
+      <div class="dock-mic-wrap">
+        <button type="button" id="btnMic" class="mic-btn" aria-label="한국어로 말하기">
+          <span class="mic-ring" aria-hidden="true"></span>
+          <svg class="mic-icon" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+          <svg class="stop-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5"/></svg>
+        </button>
+        <span class="mic-caption" id="micCaption">한국어로 말하기 · 탭</span>
+      </div>
+
+      <button type="button" id="btnPairDock" class="dock-side dock-pair" aria-label="영어·일본어 전환">
+        <span class="lang-badge sm" id="dockPairBadge" aria-hidden="true">EN</span>
+        <span id="dockPairLabel">English</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <!-- ================= 대화 모드 (상하 분할 + 상단 180°) ================= -->
+  <div id="convMode" class="conv" hidden role="dialog" aria-modal="true" aria-label="대화 모드">
+    <section class="conv-side conv-target side-target" id="convTargetHalf" aria-label="상대방 화면">
+      <div class="conv-inner">
+        <div class="conv-top">
+          <span class="conv-lang"><span class="lang-badge sm" id="convTargetBadge">EN</span> <span id="convTargetName">English</span></span>
+          <span class="conv-status" id="convStatusTarget" data-kind="idle"></span>
+        </div>
+        <div class="conv-text-wrap">
+          <p class="conv-text" id="convTargetText"></p>
+          <p class="conv-sub" id="convTargetSub"></p>
+        </div>
+        <div class="conv-controls">
+          <button type="button" class="conv-mic" id="convMicTarget" aria-label="English로 말하기">
+            <span class="mic-ring" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+          </button>
+          <button type="button" class="conv-tts" id="convTtsTarget" aria-label="상대 언어로 읽어주기">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="conv-divider" aria-hidden="true"></div>
+
+    <section class="conv-side conv-ko side-ko" id="convKoHalf" aria-label="내 화면">
+      <div class="conv-inner">
+        <div class="conv-top">
+          <span class="conv-lang"><span class="lang-badge sm">KO</span> 한국어</span>
+          <span class="conv-status" id="convStatusKo" data-kind="idle"></span>
+          <button type="button" id="btnExitConv" class="conv-exit" aria-label="대화 모드 나가기">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+            <span>나가기</span>
+          </button>
+        </div>
+        <div class="conv-text-wrap">
+          <p class="conv-text" id="convKoText"></p>
+          <p class="conv-sub" id="convKoSub"></p>
+        </div>
+        <div class="conv-controls">
+          <button type="button" class="conv-mic" id="convMicKo" aria-label="한국어로 말하기">
+            <span class="mic-ring" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+          </button>
+          <button type="button" class="conv-tts" id="convTtsKo" aria-label="한국어로 읽어주기">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= 전체화면 큰 글씨 카드 ================= -->
+  <div id="cardModal" class="card-modal" hidden role="dialog" aria-modal="true" aria-label="전체화면 큰 글씨 카드">
+    <div class="card-modal-inner" id="cardInner">
+      <div class="card-modal-top">
+        <span class="card-modal-lang" id="cardLangLabel"></span>
+        <button type="button" id="btnCloseCard" class="card-ctrl close" aria-label="닫기">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="card-modal-body" id="cardBody"></div>
+      <div class="card-modal-controls" id="cardControls">
+        <button type="button" id="btnCardSpeak" class="card-ctrl">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+          <span>읽어주기</span>
+        </button>
+        <button type="button" id="btnCardFlip" class="card-ctrl">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+          <span>180° 회전</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 설정 시트 ================= -->
+  <div id="settingsSheet" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">설정</h2>
+        <button type="button" id="btnCloseSettings" class="icon-btn" aria-label="설정 닫기">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+
+        <section class="set-group">
+          <h3>화면 테마</h3>
+          <div class="segmented" id="themeSeg" role="group" aria-label="화면 테마">
+            <button type="button" data-theme="light">☀️ 라이트</button>
+            <button type="button" data-theme="dark">🌙 다크</button>
+          </div>
+          <p class="hint">라이트 테마가 기본이에요. 밝은 야외에서 더 잘 보여요.</p>
+        </section>
+
+        <section class="set-group">
+          <h3>읽어주기 속도</h3>
+          <div class="segmented" id="rateSeg" role="group" aria-label="읽어주기 속도">
+            <button type="button" data-rate="0.8">0.8x 느리게</button>
+            <button type="button" data-rate="1">1.0x 보통</button>
+          </div>
+          <label class="switch" for="switchPronSettings">
+            <input type="checkbox" id="switchPronSettings">
+            <span class="slider" aria-hidden="true"></span>
+            <span class="switch-label">발음 표기 (회화 · 큰 글씨 카드)</span>
+          </label>
+          <div class="voice-list" id="voiceList"></div>
+        </section>
+
+        <section class="set-group">
+          <h3>번역 엔진</h3>
+          <p class="hint">기본은 키 없이 쓰는 <strong>MyMemory 무료 번역</strong>이에요. 아래는 선택 사항이에요.</p>
+          <label class="field" for="inputDe">
+            <span>MyMemory 이메일 (선택)</span>
+            <input id="inputDe" type="email" inputmode="email" autocomplete="email" spellcheck="false" placeholder="예: name@example.com">
+            <small>이메일을 넣으면 무료 한도가 하루 5,000자 → 50,000자로 늘어나요. 이 브라우저에만 저장돼요.</small>
+          </label>
+          <label class="field" for="inputGoogleKey">
+            <span>Google Cloud Translation API 키 (선택)</span>
+            <span class="key-wrap">
+              <input id="inputGoogleKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+              <button type="button" id="btnToggleKey" class="mini-btn" aria-label="API 키 보이기/숨기기">보기</button>
+            </span>
+            <small>키를 넣으면 Google 번역을 먼저 쓰고, 실패하면 무료 번역으로 넘어가요. 키는 이 브라우저(localStorage)에만 저장되며 어디에도 전송·기록되지 않아요.</small>
+          </label>
+          <p class="save-hint" id="engineSavedHint" aria-live="polite"></p>
+        </section>
+
+        <section class="set-group">
+          <h3>데이터 · 오프라인 캐시</h3>
+          <p class="cache-status" id="cacheStatus">확인 중…</p>
+          <div class="btn-row">
+            <button type="button" id="btnClearTransCache" class="ghost-btn">번역 캐시 비우기</button>
+            <button type="button" id="btnRefreshAppCache" class="ghost-btn">오프라인 캐시 새로 받기</button>
+          </div>
+        </section>
+
+        <p class="settings-foot">여행 번역기 v1 · 입력한 정보·기록·설정은 모두 이 브라우저에만 저장돼요.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 확인 대화상자 -->
+  <div id="confirmModal" class="confirm-backdrop" hidden>
+    <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmMsg">
+      <p id="confirmMsg"></p>
+      <div class="btn-row">
+        <button type="button" id="confirmCancel" class="ghost-btn">취소</button>
+        <button type="button" id="confirmOk" class="danger-btn">네</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./phrases.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
