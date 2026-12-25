@@ -177,17 +177,18 @@ body.is-offline .app { padding-top: 44px; }
   position: sticky; top: 0; z-index: 20;
   background: linear-gradient(to bottom, var(--bg) 55%, transparent);
 }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
+.brand-text { min-width: 0; }
 .brand-mark {
   width: 42px; height: 42px; border-radius: 15px; flex-shrink: 0;
   display: grid; place-items: center; color: #fff;
   background: var(--grad-main);
   box-shadow: 0 8px 18px rgba(47, 91, 255, .32), inset 0 1.5px 0 rgba(255, 255, 255, .4);
 }
-.brand-text h1 { font-size: 19px; font-weight: 850; letter-spacing: -.02em; line-height: 1.15; }
-.brand-text p { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.brand-text h1 { font-size: 19px; font-weight: 850; letter-spacing: -.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-text p { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.appbar-actions { display: flex; align-items: center; gap: 6px; }
+.appbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .icon-btn {
   min-width: 44px; min-height: 44px; padding: 0 10px;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -202,6 +203,7 @@ body.is-offline .app { padding-top: 44px; }
 .icon-btn.conv-btn {
   color: #fff; border: none; background: var(--grad-main);
   padding: 0 12px; box-shadow: 0 6px 16px rgba(47, 91, 255, .30);
+  white-space: nowrap; flex-shrink: 0;
 }
 
 /* ---------- 탭 ---------- */
@@ -763,6 +765,12 @@ body.is-offline .app { padding-top: 44px; }
 }
 
 /* 작은 화면 */
+@media (max-width: 430px) {
+  .brand-text p { display: none; }
+  .brand-mark { width: 38px; height: 38px; border-radius: 13px; }
+  .appbar { padding-left: 14px; padding-right: 14px; gap: 8px; }
+}
+
 @media (max-width: 360px) {
   .brand-text p { display: none; }
   .action-btn { font-size: 12px; }
