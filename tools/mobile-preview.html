@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>여행 번역기 · 모바일 미리보기 (390×844)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1020; }
+  body { display: flex; align-items: flex-start; justify-content: center; gap: 22px; padding: 14px 0; box-sizing: border-box; }
+  .frame { width: 390px; height: 844px; flex-shrink: 0; border-radius: 30px; overflow: hidden; background: #fff; box-shadow: 0 0 0 6px #1e293b, 0 24px 60px rgba(0, 0, 0, .5); }
+  iframe { width: 390px; height: 844px; border: 0; display: block; }
+  .label { color: #94a3b8; font: 700 12px/1.4 system-ui, sans-serif; Writing-mode: horizontal-tb; align-self: center; }
+
+  /* 375px 좁은 화면 견본 (같은 페이지를 ?w=375 로 열면 이 프레임을 씀) */
+  body.narrow .frame.wide { display: none; }
+  body:not(.narrow) .frame.narrow { display: none; }
+  .frame.narrow, .frame.narrow iframe { width: 375px; }
+</style>
+</head>
+<body>
+  <div class="frame wide"><iframe id="wide" src="../index.html" title="390px 미리보기"></iframe></div>
+  <div class="frame narrow"><iframe id="narrow" src="../index.html" title="375px 미리보기"></iframe></div>
+  <script>
+    if (location.search.indexOf('w=375') !== -1) document.body.classList.add('narrow');
+  </script>
+</body>
+</html>

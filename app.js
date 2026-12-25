@@ -38,6 +38,12 @@
     { key: 'memo', icon: '📝', label: '기타 메모', sub: 'Notes', placeholder: '예: 한국어 통역이 필요해요', multiline: true }
   ];
 
+  const CONV_PLACEHOLDER = {
+    ko: '한국어로 말하면 여기에 표시돼요',
+    en: 'Tap the mic and speak',
+    ja: 'マイクを押して話すと、ここに翻訳が表示されます'
+  };
+
   const CONV_STATUS_TEXT = {
     ko: { listening: '듣는 중…', translating: '번역 중…', done: '번역 완료', error: '오류', idle: '마이크를 눌러 말하기' },
     en: { listening: 'Listening…', translating: 'Translating…', done: 'Translated', error: 'Error', idle: 'Tap the mic to talk' },
@@ -1433,8 +1439,8 @@
     const data = state.conv[side];
     const mainEl = isKo ? ui.convKoText : ui.convTargetText;
     const subEl = isKo ? ui.convKoSub : ui.convTargetSub;
-    const placeholder = isKo ? '한국어로 말하면 여기에 표시돼요' : `${LANGS[state.pair].name}로 말하면 여기에 표시돼요`;
-    setText(mainEl, data.main, placeholder);
+    const langKey = isKo ? 'ko' : state.pair;
+    setText(mainEl, data.main, CONV_PLACEHOLDER[langKey] || '');
     subEl.textContent = data.sub || '';
     (isKo ? ui.convTtsKo : ui.convTtsTarget).disabled = !data.main;
   }
