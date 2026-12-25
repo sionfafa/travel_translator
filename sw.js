@@ -3,7 +3,7 @@
    회화 내용(phrases.js)이나 앱 파일을 고친 뒤 배포할 때는
    아래 CACHE_VERSION을 반드시 올려 주세요.
    ============================================================ */
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_NAME = 'travel-translator-' + CACHE_VERSION;
 
 const APP_SHELL = [

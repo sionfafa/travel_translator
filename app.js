@@ -28,6 +28,15 @@
   };
   const CAT_ICONS = { airport: '✈️', transport: '🚕', restaurant: '🍽️', shopping: '🛍️', hotel: '🏨', restroom: '🚻', emergency: '🚑' };
 
+  // 번역 글자 크기 단계 (--tx-scale · 줄간격 · 설정 시트 미리보기 문장은 현재 대상 언어)
+  const FONT_LEVELS = [
+    { key: 'sm', label: '작게', pct: 85, scale: 0.85, lh: 1.28, lhConv: 1.24 },
+    { key: 'md', label: '보통', pct: 100, scale: 1, lh: 1.28, lhConv: 1.24 },
+    { key: 'lg', label: '크게', pct: 125, scale: 1.25, lh: 1.35, lhConv: 1.3 },
+    { key: 'xl', label: '아주 크게', pct: 150, scale: 1.5, lh: 1.42, lhConv: 1.4 }
+  ];
+  const FONT_PREVIEW = { en: 'How much?', ja: 'おいくらですか' };
+
   const INFO_FIELDS = [
     { key: 'hotelName', icon: '🏨', label: '호텔 이름', sub: 'Hotel name · ホテル名', placeholder: '예: Hotel ABC', multiline: false },
     { key: 'hotelAddrEn', icon: '📍', label: '호텔 주소 (English)', sub: 'Hotel address', placeholder: '예: 123 Main St, San Francisco, CA', multiline: true },
@@ -119,11 +128,12 @@
   /* ------------------------------------------------------------
      2. 데이터 · 상태
   ------------------------------------------------------------ */
-  const defaultSettings = () => ({ theme: 'light', ttsRate: 1, showPron: true, de: '', googleKey: '', continuous: false, pair: 'en' });
+  const defaultSettings = () => ({ theme: 'light', ttsRate: 1, showPron: true, de: '', googleKey: '', continuous: false, pair: 'en', fontSize: 'md' });
 
   let settings = Object.assign(defaultSettings(), loadJSON(STORE_KEYS.settings, {}));
   if (settings.theme !== 'dark') settings.theme = 'light';
   if (settings.pair !== 'ja') settings.pair = 'en';
+  if (!FONT_LEVELS.some(l => l.key === settings.fontSize)) settings.fontSize = 'md';
   settings.ttsRate = Number(settings.ttsRate) === 0.8 ? 0.8 : 1;
   settings.showPron = settings.showPron !== false;
   settings.continuous = !!settings.continuous;
@@ -170,6 +180,7 @@
       'statusPill', 'statusText', 'btnContinuous', 'offlineNotice', 'offlineToPhrases', 'offlineToInfo',
       'sourceCard', 'sourceLabel', 'btnClearSource', 'sourceText',
       'resultCard', 'resultLabel', 'engineBadge', 'resultText', 'resultNote',
+      'btnFontDown', 'btnFontUp', 'txLevelLabel',
       'btnSpeakResult', 'btnCopyResult', 'btnExpandResult', 'inputForm', 'textInput',
       'phraseCount', 'switchPron', 'catPills', 'phraseList',
       'infoForm', 'infoSaveHint', 'infoPreview', 'btnShowInfoCard',
@@ -177,7 +188,7 @@
       'convMode', 'convTargetHalf', 'convTargetBadge', 'convTargetName', 'convStatusTarget', 'convTargetText', 'convTargetSub', 'convMicTarget', 'convTtsTarget',
       'convKoHalf', 'convStatusKo', 'btnExitConv', 'convKoText', 'convKoSub', 'convMicKo', 'convTtsKo',
       'cardModal', 'cardInner', 'cardLangLabel', 'btnCloseCard', 'cardBody', 'cardControls', 'btnCardSpeak', 'btnCardFlip',
-      'settingsSheet', 'btnCloseSettings', 'themeSeg', 'rateSeg', 'voiceList', 'inputDe', 'inputGoogleKey', 'btnToggleKey', 'engineSavedHint', 'switchPronSettings',
+      'settingsSheet', 'btnCloseSettings', 'themeSeg', 'rateSeg', 'fontSizeSeg', 'fontPreviewTag', 'fontPreviewText', 'voiceList', 'inputDe', 'inputGoogleKey', 'btnToggleKey', 'engineSavedHint', 'switchPronSettings',
       'cacheStatus', 'btnClearTransCache', 'btnRefreshAppCache',
       'confirmModal', 'confirmMsg', 'confirmCancel', 'confirmOk', 'toast'
     ].forEach(id => { ui[id] = document.getElementById(id); });
@@ -186,6 +197,7 @@
     ui.pairButtons = $$('#pairTabs button');
     ui.themeButtons = $$('#themeSeg button');
     ui.rateButtons = $$('#rateSeg button');
+    ui.fontSizeButtons = $$('#fontSizeSeg button');
   }
 
   function saveSettings() { saveJSON(STORE_KEYS.settings, settings); }
@@ -248,6 +260,48 @@
 
   function updateDockVisibility() {
     ui.dock.hidden = state.view !== 'translate' || state.conv.open;
+  }
+
+  /* ---------- 번역 글자 크기 ---------- */
+  function fontLevelIndex() {
+    const idx = FONT_LEVELS.findIndex(l => l.key === settings.fontSize);
+    return idx < 0 ? 1 : idx;
+  }
+  function renderFontPreview() {
+    if (!ui.fontPreviewText) return;
+    const lang = state.pair === 'ja' ? 'ja' : 'en';
+    ui.fontPreviewText.lang = LANGS[lang].code;
+    ui.fontPreviewText.textContent = FONT_PREVIEW[lang];
+  }
+  function applyFontSize(save) {
+    const idx = fontLevelIndex();
+    const lv = FONT_LEVELS[idx];
+    const root = document.documentElement;
+    root.style.setProperty('--tx-scale', String(lv.scale));
+    root.style.setProperty('--tx-lh', String(lv.lh));
+    root.style.setProperty('--tx-lh-conv', String(lv.lhConv));
+    root.dataset.txSize = lv.key;
+    if (ui.txLevelLabel) ui.txLevelLabel.textContent = lv.label;
+    if (ui.btnFontDown) ui.btnFontDown.disabled = idx <= 0;
+    if (ui.btnFontUp) ui.btnFontUp.disabled = idx >= FONT_LEVELS.length - 1;
+    if (ui.fontSizeButtons) ui.fontSizeButtons.forEach(b => b.classList.toggle('active', b.dataset.font === lv.key));
+    if (ui.fontPreviewTag) ui.fontPreviewTag.textContent = `${lv.label} · ${lv.pct}%`;
+    renderFontPreview();
+    if (save) saveSettings();
+  }
+  function setFontSize(key, opts) {
+    if (!FONT_LEVELS.some(l => l.key === key) || settings.fontSize === key) return;
+    settings.fontSize = key;
+    applyFontSize(true);
+    if (!opts || opts.toast !== false) {
+      const lv = FONT_LEVELS[fontLevelIndex()];
+      toast(`번역 글자 크기 · ${lv.label} (${lv.pct}%)`, 1500);
+    }
+  }
+  function stepFontSize(delta) {
+    const idx = fontLevelIndex();
+    const next = FONT_LEVELS[Math.min(FONT_LEVELS.length - 1, Math.max(0, idx + delta))];
+    if (next) setFontSize(next.key);
   }
 
   function setView(view) {
@@ -349,6 +403,7 @@
     saveSettings();
     if (swapped) { state.src = pair; state.tgt = 'ko'; }
     else { state.src = 'ko'; state.tgt = pair; }
+    renderFontPreview();
     resetTranslateUI();
     renderPhrasebook();
     toast(`${LANGS[state.src].name} ↔ ${LANGS[state.tgt].name} 로 바꿨어요`, 1800);
@@ -1489,6 +1544,7 @@
   function syncSettingsUI() {
     ui.themeButtons.forEach(b => b.classList.toggle('active', b.dataset.theme === settings.theme));
     ui.rateButtons.forEach(b => b.classList.toggle('active', Number(b.dataset.rate) === Number(settings.ttsRate)));
+    if (ui.fontSizeButtons) ui.fontSizeButtons.forEach(b => b.classList.toggle('active', b.dataset.font === settings.fontSize));
     ui.switchPron.checked = !!settings.showPron;
     if (ui.switchPronSettings) ui.switchPronSettings.checked = !!settings.showPron;
     ui.btnContinuous.setAttribute('aria-pressed', settings.continuous ? 'true' : 'false');
@@ -1731,6 +1787,9 @@
     ui.btnSettings.addEventListener('click', openSettings);
     ui.btnCloseSettings.addEventListener('click', closeSettings);
     ui.settingsSheet.addEventListener('click', (e) => { if (e.target === ui.settingsSheet) closeSettings(); });
+    ui.btnFontDown.addEventListener('click', () => stepFontSize(-1));
+    ui.btnFontUp.addEventListener('click', () => stepFontSize(1));
+    if (ui.fontSizeButtons) ui.fontSizeButtons.forEach(b => b.addEventListener('click', () => setFontSize(b.dataset.font)));
     ui.rateButtons.forEach(b => b.addEventListener('click', () => {
       settings.ttsRate = Number(b.dataset.rate) === 0.8 ? 0.8 : 1;
       saveSettings();
@@ -1891,11 +1950,19 @@
   ------------------------------------------------------------ */
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
+    const hadController = !!navigator.serviceWorker.controller;
+    let swUpdateNotified = false;
     navigator.serviceWorker.register('./sw.js').then(() => {
       if (ui.settingsSheet && !ui.settingsSheet.hidden) updateCacheStatus();
     }).catch(() => {});
+    // 첫 설치 직후에도 캐시 상태 문구가 '준비 중'에 머물지 않게 준비되면 다시 조회
+    navigator.serviceWorker.ready.then(() => { updateCacheStatus(); }).catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (ui.settingsSheet && !ui.settingsSheet.hidden) updateCacheStatus();
+      updateCacheStatus();
+      // 이전에 SW가 제어하던 페이지에서 새 버전으로 바뀐 경우에만 1회 안내
+      if (!hadController || swUpdateNotified) return;
+      swUpdateNotified = true;
+      toast('새 버전이 준비됐어요 — 새로고침하면 적용돼요.', 3600);
     });
   }
 
@@ -1905,6 +1972,7 @@
     buildInfoForm();
     renderInfoPreview();
     syncSettingsUI();
+    applyFontSize(false);
     applyTheme(settings.theme, false);
     renderDirection();
     renderSource();

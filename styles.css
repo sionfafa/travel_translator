@@ -58,6 +58,11 @@
   --radius-sm: 14px;
 
   --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* 번역 글자 크기 조절 (app.js applyFontSize가 단계별로 바꿈) */
+  --tx-scale: 1;
+  --tx-lh: 1.28;
+  --tx-lh-conv: 1.24;
 }
 
 [data-theme="dark"] {
@@ -388,24 +393,47 @@ body.is-offline .app { padding-top: 44px; }
   background: linear-gradient(165deg, var(--tgt-soft) 0%, var(--surface-solid) 92%);
   border-color: var(--tgt-border);
 }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.card-label { font-size: 12.5px; font-weight: 850; letter-spacing: .02em; color: var(--text-2); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; min-height: 44px; }
+.card-label { font-size: 12.5px; font-weight: 850; letter-spacing: .02em; color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-ko .card-label { color: var(--ko-ink); }
 .side-target .card-label { color: var(--tgt-ink); }
 .engine-badge {
   font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
   background: var(--surface-solid); border: 1.5px solid var(--border); color: var(--text-3);
-  white-space: nowrap;
+  white-space: nowrap; min-width: 0; max-width: 118px; overflow: hidden; text-overflow: ellipsis;
 }
 .engine-badge[hidden] { display: none; }
+
+/* 결과 카드 헤더의 번역 글자 크기 스텝퍼 (A− / 단계 / A+) */
+.card-head-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-width: 0; }
+.tx-stepper {
+  display: inline-flex; align-items: center; flex-shrink: 0;
+  height: 44px; padding: 0 2px; border-radius: 999px;
+  border: 1.5px solid var(--tgt-border); background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+}
+.tx-step {
+  width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center;
+  border: none; border-radius: 999px; background: transparent;
+  color: var(--tgt-ink); font-size: 15px; font-weight: 900; letter-spacing: -.02em; line-height: 1;
+  transition: background .15s ease, transform .12s ease, opacity .15s ease;
+}
+.tx-step:not(:disabled):active { background: var(--tgt-soft-2); transform: scale(.93); }
+.tx-step:disabled { opacity: .3; cursor: default; }
+.tx-level {
+  min-width: 50px; padding: 0 2px; text-align: center;
+  font-size: 11.5px; font-weight: 850; letter-spacing: -.01em; line-height: 1.15;
+  color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
 
 .source-text {
   font-size: 19px; font-weight: 700; line-height: 1.45; min-height: 30px;
   word-break: keep-all; overflow-wrap: anywhere; color: var(--text);
 }
 .result-text {
-  font-size: clamp(26px, 7.4vw, 38px);
-  font-weight: 850; line-height: 1.28; letter-spacing: -.02em;
+  font-size: calc(clamp(26px, 7.4vw, 38px) * var(--tx-scale, 1));
+  line-height: var(--tx-lh, 1.28);
+  font-weight: 850; letter-spacing: -.02em;
   min-height: 44px; word-break: keep-all; overflow-wrap: anywhere;
 }
 .result-text .placeholder { font-size: .5em; font-weight: 650; }
@@ -617,8 +645,8 @@ body.is-offline .app { padding-top: 44px; }
   background: var(--surface-solid); color: var(--text); font-size: 12.5px; font-weight: 850;
   box-shadow: var(--shadow-sm);
 }
-.conv-text-wrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 4px 2px; }
-.conv-text { font-size: clamp(26px, 7.4vw, 44px); font-weight: 850; line-height: 1.24; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
+.conv-text-wrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: 6px; padding: 4px 2px; -webkit-overflow-scrolling: touch; }
+.conv-text { font-size: calc(clamp(26px, 7.4vw, 44px) * var(--tx-scale, 1)); line-height: var(--tx-lh-conv, 1.24); font-weight: 850; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
 .conv-side.side-ko .conv-text { color: var(--ko-ink); }
 .conv-side.side-target .conv-text { color: var(--tgt-ink); }
 .conv-text .placeholder { font-size: .6em; }
@@ -727,6 +755,22 @@ body.is-offline .app { padding-top: 44px; }
 .key-wrap input { flex: 1 1 auto; min-width: 0; }
 .key-wrap .mini-btn { min-height: 48px; border-radius: 14px; flex-shrink: 0; }
 .voice-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.font-seg button { font-size: 13px; padding: 6px 4px; }
+.font-preview {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 11px 13px 13px; border-radius: 16px;
+  border: 1.5px dashed var(--tgt-border); background: var(--tgt-soft);
+}
+.font-preview-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11px; font-weight: 850; letter-spacing: .02em; color: var(--tgt-ink); opacity: .82;
+}
+.font-preview-head #fontPreviewTag { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.font-preview-text {
+  margin: 0; font-size: calc(22px * var(--tx-scale, 1)); line-height: var(--tx-lh, 1.28);
+  font-weight: 850; letter-spacing: -.015em; color: var(--tgt-ink);
+  word-break: keep-all; overflow-wrap: anywhere;
+}
 .voice-pill { font-size: 12px; font-weight: 800; padding: 5px 11px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text-2); }
 .voice-pill.ok { border-color: var(--tgt-border); background: var(--tgt-soft); color: var(--tgt-ink); }
 .voice-pill.missing { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }
@@ -775,7 +819,7 @@ body.is-offline .app { padding-top: 44px; }
   .tabs { margin: 2px 12px 6px; }
   .main { padding: 2px 12px 8px; }
   .view { gap: 8px; }
-  .result-text { font-size: clamp(24px, 6.9vw, 36px); }
+  .result-text { font-size: calc(clamp(24px, 6.9vw, 36px) * var(--tx-scale, 1)); }
   .card { padding: 12px 13px; }
   .dock { padding-left: 12px; padding-right: 12px; }
   .phrase-target { font-size: clamp(21px, 5.9vw, 30px); }
