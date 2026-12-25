@@ -1530,18 +1530,32 @@
     ui.settingsSheet.hidden = true;
   }
 
+  async function getOfflineCacheInfo(preferredName) {
+    if (!window.caches) return null;
+    const names = (await caches.keys()).filter(k => k.startsWith(SW_CACHE_PREFIX));
+    if (!names.length) return null;
+    const name = (preferredName && names.indexOf(preferredName) >= 0)
+      ? preferredName
+      : names.sort()[names.length - 1];
+    const c = await caches.open(name);
+    const reqs = await c.keys();
+    return {
+      name,
+      version: name.slice(SW_CACHE_PREFIX.length),
+      count: reqs.length,
+      urls: reqs.map(r => r.url)
+    };
+  }
+
   async function updateCacheStatus() {
     if (!ui.cacheStatus) return;
     const count = Object.keys(state.transCache).length;
     let swText = '';
     if ('serviceWorker' in navigator && window.caches) {
       try {
-        const keys = await caches.keys();
-        const name = keys.find(k => k.startsWith(SW_CACHE_PREFIX));
-        if (name) {
-          const c = await caches.open(name);
-          const reqs = await c.keys();
-          swText = `오프라인 캐시 준비됨 (${name.slice(SW_CACHE_PREFIX.length)} · ${reqs.length}개 파일)`;
+        const info = await getOfflineCacheInfo();
+        if (info && info.count > 0) {
+          swText = `오프라인 캐시 준비됨 (${info.version} · ${info.count}개 파일)`;
         } else {
           swText = '오프라인 캐시를 준비 중이에요.';
         }
@@ -1552,6 +1566,124 @@
       swText = '이 브라우저는 오프라인 캐시를 지원하지 않아요.';
     }
     ui.cacheStatus.textContent = `💾 번역 캐시 ${count}건 · ${swText}`;
+  }
+
+  function requestSWRebuild(worker, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const channel = new MessageChannel();
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { channel.port1.close(); } catch (e) {}
+        reject(new Error('service worker 응답 시간 초과'));
+      }, timeoutMs || 20000);
+      channel.port1.onmessage = (ev) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { channel.port1.close(); } catch (e) {}
+        resolve(ev.data);
+      };
+      try {
+        worker.postMessage({ type: 'REBUILD_CACHE' }, [channel.port2]);
+      } catch (e) {
+        settled = true;
+        clearTimeout(timer);
+        reject(e);
+      }
+    });
+  }
+
+  // 활성 Service Worker에 메시지가 닿지 않을 때를 위한 폴백:
+  // sw.js에서 캐시 버전과 APP_SHELL 목록을 읽어 페이지에서 직접 새로 받아 적재한다.
+  async function rebuildOfflineCacheInPage() {
+    if (!window.caches) throw new Error('cache api 없음');
+    const swRes = await fetch('./sw.js', { cache: 'no-store' });
+    if (!swRes.ok) throw new Error('sw.js ' + swRes.status);
+    const swText = await swRes.text();
+    const verM = swText.match(/CACHE_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    const shellM = swText.match(/APP_SHELL\s*=\s*\[([\s\S]*?)\]/);
+    if (!verM || !shellM) throw new Error('sw.js 형식을 읽지 못했어요.');
+    const urls = [];
+    shellM[1].replace(/['"]([^'"]+)['"]/g, (m, u) => { urls.push(u); return m; });
+    if (!urls.length) throw new Error('APP_SHELL이 비어 있어요.');
+    const cacheName = SW_CACHE_PREFIX + verM[1];
+    const requests = urls.map(u => new Request(u, { cache: 'reload' }));
+    const responses = await Promise.all(requests.map(req => fetch(req).then(res => {
+      if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error') + ' · ' + req.url);
+      return res;
+    })));
+    const cache = await caches.open(cacheName);
+    const stale = await cache.keys();
+    await Promise.all(stale.map(k => cache.delete(k)));
+    await Promise.all(requests.map((req, i) => cache.put(req, responses[i])));
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k.startsWith(SW_CACHE_PREFIX) && k !== cacheName).map(k => caches.delete(k)));
+    const after = await cache.keys();
+    return {
+      ok: true,
+      version: verM[1],
+      cacheName,
+      count: after.length,
+      expected: urls.length,
+      urls: requests.map(req => req.url)
+    };
+  }
+
+  async function refreshOfflineCache() {
+    if (!('serviceWorker' in navigator) || !window.caches) {
+      toast('이 브라우저는 오프라인 캐시를 지원하지 않아요.');
+      return;
+    }
+    ui.btnRefreshAppCache.disabled = true;
+    let reply = null;
+    try {
+      let reg = await navigator.serviceWorker.getRegistration();
+      let worker = reg && reg.active;
+      if (!worker) {
+        try {
+          await navigator.serviceWorker.register('./sw.js');
+          reg = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('ready timeout')), 15000))
+          ]);
+          worker = reg && reg.active;
+        } catch (e) { worker = null; }
+      }
+      if (worker) {
+        try { reply = await requestSWRebuild(worker, 20000); } catch (e) { reply = null; }
+      }
+      if (!reply || !reply.ok) {
+        reply = await rebuildOfflineCacheInPage();
+      }
+    } catch (e) {
+      reply = null;
+    }
+    let info = null;
+    let verified = false;
+    try { info = await getOfflineCacheInfo(reply && reply.cacheName); } catch (e) { info = null; }
+    if (reply && reply.ok && info && reply.urls && reply.urls.length) {
+      try {
+        const c = await caches.open(info.name);
+        verified = info.count >= reply.expected;
+        if (verified) {
+          for (const href of reply.urls) {
+            const hit = await c.match(href);
+            if (!hit) { verified = false; break; }
+          }
+        }
+      } catch (e) { verified = false; }
+    }
+    await updateCacheStatus();
+    ui.btnRefreshAppCache.disabled = false;
+    if (verified && info) {
+      toast(`오프라인 캐시를 새로 받았어요. (${info.version} · ${info.count}개 파일)`, 2600);
+    } else if (reply && reply.ok) {
+      toast('오프라인 캐시를 새로 받았지만 일부 파일이 빠졌어요.', 2600);
+    } else {
+      toast('오프라인 캐시를 새로 받지 못했어요. 연결을 확인해 주세요.', 2600);
+    }
   }
 
   /* ------------------------------------------------------------
@@ -1628,21 +1760,7 @@
       });
     });
     ui.btnRefreshAppCache.addEventListener('click', () => {
-      askConfirm('오프라인 캐시를 지우고 최신 파일을 다시 받을까요?', '다시 받기', async () => {
-        if (!('serviceWorker' in navigator)) { toast('이 브라우저는 오프라인 캐시를 지원하지 않아요.'); return; }
-        try {
-          const reg = await navigator.serviceWorker.getRegistration();
-          const keys = await caches.keys();
-          await Promise.all(keys.filter(k => k.startsWith(SW_CACHE_PREFIX)).map(k => caches.delete(k)));
-          if (reg) await reg.unregister();
-          await navigator.serviceWorker.register('./sw.js');
-          await navigator.serviceWorker.ready;
-          toast('오프라인 캐시를 새로 받았어요.');
-        } catch (e) {
-          toast('오프라인 캐시를 새로 받지 못했어요.');
-        }
-        updateCacheStatus();
-      });
+      askConfirm('오프라인 캐시를 지우고 최신 파일을 다시 받을까요?', '다시 받기', () => { refreshOfflineCache(); });
     });
 
     // 번역 입력·결과
@@ -1776,6 +1894,9 @@
     navigator.serviceWorker.register('./sw.js').then(() => {
       if (ui.settingsSheet && !ui.settingsSheet.hidden) updateCacheStatus();
     }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (ui.settingsSheet && !ui.settingsSheet.hidden) updateCacheStatus();
+    });
   }
 
   function init() {

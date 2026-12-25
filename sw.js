@@ -3,7 +3,7 @@
    회화 내용(phrases.js)이나 앱 파일을 고친 뒤 배포할 때는
    아래 CACHE_VERSION을 반드시 올려 주세요.
    ============================================================ */
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const CACHE_NAME = 'travel-translator-' + CACHE_VERSION;
 
 const APP_SHELL = [
@@ -19,22 +19,49 @@ const APP_SHELL = [
   './icons/apple-touch-icon.png'
 ];
 
+function freshShellRequests() {
+  return APP_SHELL.map((url) => new Request(url, { cache: 'reload' }));
+}
+
+function pruneOldCaches() {
+  return caches.keys().then((keys) => Promise.all(
+    keys
+      .filter((key) => key.indexOf('travel-translator-') === 0 && key !== CACHE_NAME)
+      .map((key) => caches.delete(key))
+  ));
+}
+
+// 앱 셸 전체를 네트워크에서 새로 받아(캐시 건너뛰기) 모두 성공한 뒤에만 캐시를 교체한다.
+// 하나라도 실패하면 기존 캐시는 그대로 남는다.
+function rebuildShellCache() {
+  const requests = freshShellRequests();
+  return Promise.all(requests.map((req) => fetch(req).then((res) => {
+    if (!res || !res.ok) {
+      throw new Error('HTTP ' + (res ? res.status : 'error') + ' · ' + req.url);
+    }
+    return res;
+  }))).then((responses) =>
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.keys()
+        .then((keys) => Promise.all(keys.map((key) => cache.delete(key))))
+        .then(() => Promise.all(requests.map((req, i) => cache.put(req, responses[i]))))
+        .then(() => pruneOldCaches())
+        .then(() => cache.keys())
+    )
+  );
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+      .then((cache) => cache.addAll(freshShellRequests()))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys
-          .filter((key) => key.indexOf('travel-translator-') === 0 && key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      ))
+    pruneOldCaches()
       .then(() => self.clients.claim())
   );
 });
@@ -73,5 +100,38 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  const data = event.data;
+  if (data === 'SKIP_WAITING') { self.skipWaiting(); return; }
+  if (!data || data.type !== 'REBUILD_CACHE') return;
+
+  const port = (event.ports && event.ports[0]) || null;
+  const reply = (msg) => {
+    if (port) port.postMessage(msg);
+    else if (event.source && typeof event.source.postMessage === 'function') event.source.postMessage(msg);
+  };
+
+  event.waitUntil(
+    rebuildShellCache()
+      .then((keys) => {
+        reply({
+          type: 'REBUILD_CACHE_DONE',
+          ok: true,
+          version: CACHE_VERSION,
+          cacheName: CACHE_NAME,
+          count: keys.length,
+          expected: APP_SHELL.length,
+          urls: APP_SHELL.map((url) => new URL(url, self.registration.scope).href)
+        });
+      })
+      .catch((err) => {
+        reply({
+          type: 'REBUILD_CACHE_DONE',
+          ok: false,
+          version: CACHE_VERSION,
+          cacheName: CACHE_NAME,
+          expected: APP_SHELL.length,
+          error: String((err && err.message) || err)
+        });
+      })
+  );
 });
