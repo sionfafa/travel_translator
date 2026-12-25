@@ -394,18 +394,18 @@ body.is-offline .app { padding-top: 44px; }
   border-color: var(--tgt-border);
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; min-height: 44px; }
-.card-label { font-size: 12.5px; font-weight: 850; letter-spacing: .02em; color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-label { font-size: 12.5px; font-weight: 850; letter-spacing: .02em; color: var(--text-2); flex-shrink: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-ko .card-label { color: var(--ko-ink); }
 .side-target .card-label { color: var(--tgt-ink); }
 .engine-badge {
   font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
   background: var(--surface-solid); border: 1.5px solid var(--border); color: var(--text-3);
-  white-space: nowrap; min-width: 0; max-width: 118px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; flex: 0 1 auto; min-width: 0; max-width: 118px; overflow: hidden; text-overflow: ellipsis;
 }
 .engine-badge[hidden] { display: none; }
 
 /* 결과 카드 헤더의 번역 글자 크기 스텝퍼 (A− / 단계 / A+) */
-.card-head-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-width: 0; }
+.card-head-right { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 .tx-stepper {
   display: inline-flex; align-items: center; flex-shrink: 0;
   height: 44px; padding: 0 2px; border-radius: 999px;
