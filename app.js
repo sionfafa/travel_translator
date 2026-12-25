@@ -275,6 +275,7 @@
     ui.resultNote.hidden = true;
     ui.resultNote.classList.remove('error');
     ui.resultNote.textContent = '';
+    ui.resultText.lang = LANGS[state.tgt].code;
     setText(ui.resultText, '', '번역 결과가 여기에 크게 표시돼요');
     ui.btnSpeakResult.disabled = true;
     ui.btnCopyResult.disabled = true;
@@ -323,6 +324,8 @@
     ui.convMicTarget.setAttribute('aria-label', `${p.name}로 말하기`);
     ui.convTtsTarget.setAttribute('aria-label', `${p.name}로 읽어주기`);
 
+    ui.sourceText.lang = LANGS[state.src].code;
+    if (!state.result) ui.resultText.lang = LANGS[state.tgt].code;
     if (!state.sourceText && !state.interim) setText(ui.sourceText, '', defaultSourcePlaceholder());
     if (!state.result) setText(ui.resultText, '', '번역 결과가 여기에 크게 표시돼요');
   }
@@ -597,6 +600,7 @@
     state.result = data;
     ui.resultCard.className = 'card result-card ' + sideClass(data.tgt);
     ui.resultLabel.textContent = `번역 · ${LANGS[data.tgt].name}`;
+    ui.resultText.lang = LANGS[data.tgt].code;
     setText(ui.resultText, data.translated, '번역 결과가 여기에 크게 표시돼요');
     ui.engineBadge.hidden = false;
     ui.engineBadge.textContent = (data.cached ? '캐시됨 · ' : '') + (data.engine || 'MyMemory');
@@ -1199,6 +1203,7 @@
 
     const tgtP = document.createElement('p');
     tgtP.className = 'phrase-target';
+    tgtP.lang = LANGS[state.pair].code;
     tgtP.textContent = state.pair === 'en' ? item.en : item.ja;
     mainBtn.appendChild(tgtP);
 
@@ -1297,6 +1302,7 @@
     }
     const t = document.createElement('div');
     t.className = 'card-text';
+    t.lang = LANGS[cardState.lang].code;
     t.textContent = cardState.text;
     ui.cardBody.appendChild(t);
 
@@ -1440,6 +1446,7 @@
     const mainEl = isKo ? ui.convKoText : ui.convTargetText;
     const subEl = isKo ? ui.convKoSub : ui.convTargetSub;
     const langKey = isKo ? 'ko' : state.pair;
+    mainEl.lang = LANGS[langKey].code;
     setText(mainEl, data.main, CONV_PLACEHOLDER[langKey] || '');
     subEl.textContent = data.sub || '';
     (isKo ? ui.convTtsKo : ui.convTtsTarget).disabled = !data.main;

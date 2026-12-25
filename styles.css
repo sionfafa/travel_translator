@@ -232,7 +232,7 @@ body.is-offline .app { padding-top: 44px; }
   padding: 2px 16px 12px;
   scrollbar-width: thin;
 }
-.view { display: none; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+.view { display: none; flex-direction: column; gap: 9px; padding-bottom: 8px; }
 .view.active { display: flex; animation: fadeUp .22s ease; }
 
 @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -377,7 +377,7 @@ body.is-offline .app { padding-top: 44px; }
   border: 1.5px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow);
-  padding: 14px 16px 14px;
+  padding: 13px 15px 13px;
   backdrop-filter: blur(14px);
 }
 .card.side-ko {
@@ -409,6 +409,9 @@ body.is-offline .app { padding-top: 44px; }
   min-height: 44px; word-break: keep-all; overflow-wrap: anywhere;
 }
 .result-text .placeholder { font-size: .5em; font-weight: 650; }
+/* 일본어는 Chrome 119+의 구(phrase) 단위 줄바꿈을 사용해 단어 중간에서 덜 끊기게 */
+.result-text:lang(ja), .phrase-target:lang(ja), .conv-text:lang(ja), .card-text:lang(ja) { word-break: auto-phrase; }
+.result-text:lang(en), .phrase-target:lang(en) { word-break: normal; overflow-wrap: break-word; }
 .side-ko .result-text { color: var(--ko-ink); }
 .side-target .result-text { color: var(--tgt-ink); }
 .placeholder { color: var(--text-3); font-weight: 600; font-size: .72em; letter-spacing: 0; }
@@ -417,7 +420,7 @@ body.is-offline .app { padding-top: 44px; }
 .result-note[hidden] { display: none; }
 .result-note.error { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-border); }
 
-.result-actions { display: flex; gap: 7px; margin-top: 12px; }
+.result-actions { display: flex; gap: 7px; margin-top: 10px; }
 .action-btn {
   flex: 1 1 0; min-height: 46px; padding: 6px 8px;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -769,6 +772,13 @@ body.is-offline .app { padding-top: 44px; }
   .brand-text p { display: none; }
   .brand-mark { width: 38px; height: 38px; border-radius: 13px; }
   .appbar { padding-left: 14px; padding-right: 14px; gap: 8px; }
+  .tabs { margin: 2px 12px 6px; }
+  .main { padding: 2px 12px 8px; }
+  .view { gap: 8px; }
+  .result-text { font-size: clamp(24px, 6.9vw, 36px); }
+  .card { padding: 12px 13px; }
+  .dock { padding-left: 12px; padding-right: 12px; }
+  .phrase-target { font-size: clamp(21px, 5.9vw, 30px); }
 }
 
 @media (max-width: 360px) {
