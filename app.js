@@ -683,7 +683,9 @@
     ui.btnExpandResult.disabled = false;
     state.sourceText = data.source;
     state.interim = '';
-    if (origin.ctx === 'main' && document.activeElement !== ui.textInput) ui.textInput.value = data.source;
+    // 직접 입력 제출(origin.typed)은 제출 시 입력창을 이미 비웠으므로 다시 채우지 않는다(1줄 유지).
+    // 음성 인식 등 다른 흐름은 원문을 입력창에 그대로 남긴다.
+    if (origin.ctx === 'main' && !origin.typed && document.activeElement !== ui.textInput) ui.textInput.value = data.source;
     autoGrowInput();
     renderSource();
   }
@@ -752,10 +754,13 @@
     if (recActive) stopListening();
     state.sourceText = text;
     state.interim = '';
+    // 제출 즉시 하단 입력창을 비우고 1줄 높이로 되돌린다. 원문은 위 원문 카드(state.sourceText)와 결과 카드(data.source)에 남는다.
+    ui.textInput.value = '';
+    autoGrowInput();
     resetResultCard();
     renderSource();
     if (document.activeElement === ui.textInput) ui.textInput.blur();
-    translateAndShow(text, state.src, state.tgt, { ctx: 'main', side: null, lang: state.src });
+    translateAndShow(text, state.src, state.tgt, { ctx: 'main', side: null, lang: state.src, typed: true });
   }
 
   function clearSource() {
