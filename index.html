@@ -2,7 +2,7 @@
 <html lang="ko" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>여행 번역기 · 한국어 ↔ English / 日本語</title>
   <meta name="description" content="여행용 실시간 번역기 — 한국어 ↔ 영어, 한국어 ↔ 일본어 음성·텍스트 번역, 여행 필수 회화, 내 정보 카드, 오프라인 PWA">
   <meta name="theme-color" id="metaTheme" content="#eef3ff">
@@ -26,15 +26,6 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-
-  <!-- 오프라인 상단 알림 -->
-  <div id="offlineBar" class="offline-bar" role="status" hidden>
-    <span>📴 오프라인 상태예요 — 회화 카드와 내 정보 카드는 그대로 쓸 수 있어요.</span>
-    <span class="offline-bar-actions">
-      <button type="button" id="offlineBarPhrases" class="offline-bar-btn">회화</button>
-      <button type="button" id="offlineBarInfo" class="offline-bar-btn">내 정보</button>
-    </span>
-  </div>
 
   <div class="app" id="app">
 
@@ -62,6 +53,14 @@
         </button>
       </div>
     </header>
+
+    <!-- 오프라인 상태 배지 (온라인일 때는 높이 0으로 접혀 레이아웃을 차지하지 않음) -->
+    <div id="offlineBadge" class="offline-badge" role="status" aria-live="polite" aria-hidden="true">
+      <span class="offline-badge-inner">
+        <span class="offline-badge-dot" aria-hidden="true"></span>
+        <span>오프라인 모드 · 회화·기록 이용 가능</span>
+      </span>
+    </div>
 
     <!-- 화면 탭 -->
     <nav class="tabs" role="tablist" aria-label="화면 전환">
@@ -105,15 +104,6 @@
           </button>
         </div>
 
-        <div id="offlineNotice" class="notice warn" hidden>
-          <strong>📴 오프라인 상태예요</strong>
-          <span>실시간 번역은 인터넷이 필요하지만, 회화 카드와 내 정보 카드는 지금도 바로 쓸 수 있어요.</span>
-          <span class="notice-actions">
-            <button type="button" id="offlineToPhrases" class="mini-btn">회화 보기</button>
-            <button type="button" id="offlineToInfo" class="mini-btn">내 정보</button>
-          </span>
-        </div>
-
         <article class="card source-card side-ko" id="sourceCard">
           <header class="card-head">
             <span class="card-label" id="sourceLabel">원문 · 한국어</span>
@@ -126,7 +116,6 @@
           <header class="card-head">
             <span class="card-label" id="resultLabel">번역 · English</span>
             <span class="card-head-right">
-              <span class="engine-badge" id="engineBadge" hidden></span>
               <span class="tx-stepper" id="txStepper" role="group" aria-label="번역 글자 크기 조절">
                 <button type="button" id="btnFontDown" class="tx-step" aria-label="번역 글자 작게" title="번역 글자 작게">A−</button>
                 <span class="tx-level" id="txLevelLabel" aria-live="polite">보통</span>
@@ -150,10 +139,12 @@
               <span>크게 보기</span>
             </button>
           </div>
+          <!-- 번역 엔진 배지는 헤더가 아니라 카드 하단 보조 줄에 조용히 표시 (비어 있으면 hidden으로 높이 0) -->
+          <span class="engine-badge" id="engineBadge" hidden></span>
         </article>
 
         <form class="input-row" id="inputForm" autocomplete="off">
-          <input id="textInput" type="text" enterkeyhint="send" placeholder="한국어로 입력…" aria-label="직접 입력" maxlength="600">
+          <textarea id="textInput" rows="1" enterkeyhint="send" placeholder="한국어로 입력…" aria-label="직접 입력" maxlength="600"></textarea>
           <button type="submit" class="send-btn" aria-label="번역하기">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="M13 6l6 6-6 6"/></svg>
             <span>번역</span>
@@ -174,7 +165,9 @@
             <span class="switch-label">발음 표기</span>
           </label>
         </div>
-        <div class="pills" id="catPills" role="group" aria-label="회화 카테고리"></div>
+        <div class="pills-wrap" id="pillsWrap">
+          <div class="pills" id="catPills" role="group" aria-label="회화 카테고리"></div>
+        </div>
         <div class="phrase-list" id="phraseList"></div>
       </section>
 

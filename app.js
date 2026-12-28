@@ -94,6 +94,17 @@
   }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+  // 하단 입력 textarea를 내용에 맞춰 1~3줄로 자동 확장한다. (지우기·전송 직후 height:auto 재계산으로 1줄 복귀)
+  function autoGrowInput() {
+    const el = ui.textInput;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (!el.offsetParent) { el.style.height = ''; return; }
+    const cs = getComputedStyle(el);
+    const maxH = parseFloat(cs.maxHeight) || 92;
+    el.style.height = Math.min(el.scrollHeight, maxH) + 'px';
+    el.style.overflowY = el.scrollHeight > maxH + 1 ? 'auto' : 'hidden';
+  }
   function setText(node, text, placeholder) {
     node.textContent = '';
     if (text) { node.textContent = text; return; }
@@ -174,10 +185,10 @@
   const ui = {};
   function cacheEls() {
     [
-      'app', 'main', 'offlineBar', 'offlineBarPhrases', 'offlineBarInfo',
+      'app', 'main', 'offlineBadge',
       'btnConv', 'btnTheme', 'themeIcon', 'btnSettings', 'pairTabs',
       'chipSrc', 'chipSrcBadge', 'chipSrcName', 'btnSwap', 'chipTgt', 'chipTgtBadge', 'chipTgtName',
-      'statusPill', 'statusText', 'btnContinuous', 'offlineNotice', 'offlineToPhrases', 'offlineToInfo',
+      'statusPill', 'statusText', 'btnContinuous',
       'sourceCard', 'sourceLabel', 'btnClearSource', 'sourceText',
       'resultCard', 'resultLabel', 'engineBadge', 'resultText', 'resultNote',
       'btnFontDown', 'btnFontUp', 'txLevelLabel',
@@ -239,9 +250,8 @@
   function updateOnlineUI() {
     const offline = !navigator.onLine;
     document.body.classList.toggle('is-offline', offline);
-    ui.offlineBar.hidden = !offline;
-    ui.offlineNotice.hidden = !offline || state.view !== 'translate';
-    if (offline && state.view === 'translate') setMainStatus('error', '오프라인 — 회화·내 정보는 사용 가능');
+    if (ui.offlineBadge) ui.offlineBadge.setAttribute('aria-hidden', offline ? 'false' : 'true');
+    if (offline && state.view === 'translate') setMainStatus('error', '오프라인 — 실시간 번역 불가');
     else if (!offline && ui.statusPill.dataset.kind === 'error' && /오프라인/.test(ui.statusText.textContent)) setMainStatus('idle', idleText());
   }
 
@@ -316,7 +326,6 @@
     ui.views.forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
     updateDockVisibility();
     ui.main.scrollTop = 0;
-    ui.offlineNotice.hidden = navigator.onLine || view !== 'translate';
     if (view === 'phrases') renderPhrasebook();
     if (view === 'history') renderHistory();
     if (view === 'info') renderInfoPreview();
@@ -388,6 +397,7 @@
     state.sourceText = '';
     state.interim = '';
     ui.textInput.value = '';
+    autoGrowInput();
     resetResultCard();
     renderSource();
     renderDirection();
@@ -417,6 +427,7 @@
     state.sourceText = '';
     state.interim = '';
     ui.textInput.value = '';
+    autoGrowInput();
     resetResultCard();
     renderSource();
     renderDirection();
@@ -673,6 +684,7 @@
     state.sourceText = data.source;
     state.interim = '';
     if (origin.ctx === 'main' && document.activeElement !== ui.textInput) ui.textInput.value = data.source;
+    autoGrowInput();
     renderSource();
   }
 
@@ -751,6 +763,7 @@
     state.sourceText = '';
     state.interim = '';
     ui.textInput.value = '';
+    autoGrowInput();
     resetResultCard();
     renderSource();
     setMainStatus('idle', idleText());
@@ -928,6 +941,7 @@
         state.sourceText = text;
         state.interim = '';
         ui.textInput.value = text;
+        autoGrowInput();
         if (state.result) resetResultCard();
       } else {
         state.interim = text;
@@ -1195,6 +1209,27 @@
   /* ------------------------------------------------------------
      9. 여행 필수 회화 (오프라인)
   ------------------------------------------------------------ */
+  /* 카테고리 칩: 오른쪽에 더 스크롤할 내용이 있을 때만 페이드 힌트를 켠다 */
+  function updateCatPillsFade() {
+    const el = ui.catPills;
+    if (!el || !el.parentElement) return;
+    const max = el.scrollWidth - el.clientWidth;
+    el.parentElement.classList.toggle('can-right', max > 2 && el.scrollLeft < max - 2);
+  }
+  /* 선택한 카테고리 칩이 가려져 있으면 보이도록 스크롤 */
+  function revealActiveCatPill() {
+    const el = ui.catPills;
+    if (!el || !el.clientWidth) return;
+    const active = el.querySelector('.pill.active');
+    if (!active) return;
+    const pad = 44;
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < el.scrollLeft + 2) el.scrollLeft = Math.max(0, left - 8);
+    else if (right > el.scrollLeft + el.clientWidth - pad) el.scrollLeft = right - el.clientWidth + pad;
+    updateCatPillsFade();
+  }
+
   function buildCatPills() {
     ui.catPills.textContent = '';
     const allBtn = document.createElement('button');
@@ -1316,6 +1351,8 @@
       empty.textContent = '표시할 회화가 없어요.';
       ui.phraseList.appendChild(empty);
     }
+    updateCatPillsFade();
+    revealActiveCatPill();
   }
 
   function setShowPron(value) {
@@ -1822,7 +1859,19 @@
       askConfirm('오프라인 캐시를 지우고 최신 파일을 다시 받을까요?', '다시 받기', () => { refreshOfflineCache(); });
     });
 
-    // 번역 입력·결과
+    // 번역 입력·결과 (textarea 자동 확장 · Enter 전송 · Shift+Enter 줄바꿈 · 한글 조합 중 Enter는 조합 확정만)
+    let inputComposing = false;
+    ui.textInput.addEventListener('compositionstart', () => { inputComposing = true; });
+    ui.textInput.addEventListener('compositionend', () => { inputComposing = false; });
+    ui.textInput.addEventListener('input', autoGrowInput);
+    ui.textInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      if (e.isComposing || inputComposing || e.keyCode === 229) return;
+      if (e.shiftKey) return;
+      e.preventDefault();
+      if (typeof ui.inputForm.requestSubmit === 'function') ui.inputForm.requestSubmit();
+      else submitTypedText();
+    });
     ui.inputForm.addEventListener('submit', (e) => { e.preventDefault(); submitTypedText(); });
     ui.btnClearSource.addEventListener('click', clearSource);
     ui.btnSpeakResult.addEventListener('click', () => { if (state.result) speak(state.result.translated, state.result.tgt, ui.btnSpeakResult); });
@@ -1844,6 +1893,8 @@
     });
 
     // 회화
+    ui.catPills.addEventListener('scroll', updateCatPillsFade, { passive: true });
+    window.addEventListener('resize', updateCatPillsFade);
     ui.catPills.addEventListener('click', (e) => {
       const pill = e.target.closest('.pill');
       if (!pill) return;
@@ -1906,14 +1957,6 @@
           break;
       }
     });
-
-    // 오프라인 안내 버튼
-    const goPhrases = () => setView('phrases');
-    const goInfo = () => setView('info');
-    ui.offlineToPhrases.addEventListener('click', goPhrases);
-    ui.offlineToInfo.addEventListener('click', goInfo);
-    ui.offlineBarPhrases.addEventListener('click', goPhrases);
-    ui.offlineBarInfo.addEventListener('click', goInfo);
 
     // 온라인/오프라인
     window.addEventListener('online', () => { updateOnlineUI(); toast('다시 연결됐어요.'); });
