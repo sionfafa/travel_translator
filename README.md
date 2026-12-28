@@ -64,5 +64,5 @@
    [{ id: 'airport', label: '공항', items: [{ ko, en, enPron, ja, jaRomaji, jaPron }] }]
    ```
    괄호 안 대안 표현은 화면에 그대로 표시되고, 읽어주기(TTS)에서는 `app.js`의 `stripForSpeech()`가 괄호 부분을 빼고 읽습니다.
-2. `sw.js`의 `CACHE_VERSION`을 올립니다(예: `v2` → `v3`).
+2. `sw.js`의 `CACHE_VERSION`을 올립니다(예: `v2` → `v3`). 설정 화면 하단의 `여행 번역기 vN` 문구(`index.html`)도 함께 맞춥니다.
 3. `git add -A && git commit -m "..." && git push` → GitHub Pages에 1분 안에 반영됩니다.
